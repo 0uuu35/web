@@ -1,0 +1,14 @@
+{
+  "name": "notion-constellation-graph",
+  "version": "1.0.0",
+  "description": "Notion 星云关系网 — 为 Notion 带来 Obsidian 级别的交互式关系图谱，支持实时同步 Notion API、关系标签、双向提及、手动建网与 Notion /embed 嵌入。",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {}
+}

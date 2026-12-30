@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="nebula">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0E17" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="关系星图" />
+  <title>Notion · Obsidian 关系网 · DIY 星图工坊</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./diy-studio.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Full-bleed Interactive Canvas -->
+    <main class="canvas-stage" aria-label="关系网画布">
+      <canvas id="graph-canvas"></canvas>
+    </main>
+
+    <!-- Full-Canvas Drag-and-Drop Overlay for Markdown / Obsidian -->
+    <div class="canvas-drop-overlay" id="canvas-drop-overlay" aria-hidden="true">
+      <div class="canvas-drop-box">
+        <div class="canvas-drop-icon">📂</div>
+        <div class="canvas-drop-title">松手即可导入 Markdown / Obsidian 笔记成星图 ✨</div>
+        <div class="canvas-drop-sub">支持拖拽单个 .md、多个笔记文件，或整个 Obsidian Vault 文件夹（纯本地解析）</div>
+      </div>
+    </div>
+
+    <!-- Top Floating Header (Compact & Unclipped at 1280x800) -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <div class="brand-pill" title="双击画布标题可直接重命名">
+          <span class="brand-dot" aria-hidden="true">✦</span>
+          <span class="brand-name" id="workspace-title" title="双击可重命名画布">星尘知识库</span>
+          <span class="stats-badge" id="stats-badge">0 节点 · 0 关系</span>
+        </div>
+
+        <button class="action-btn compact hide-in-embed" id="btn-open-templates" title="切换内置关系网模板或我的 Notion" aria-label="模板库">
+          <span class="btn-icon">📚</span>
+          <span>模板库</span>
+        </button>
+      </div>
+
+      <div class="topbar-center">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="text"
+            id="search-input"
+            class="search-input"
+            placeholder="搜索节点或标签…（按 /）"
+            autocomplete="off"
+          />
+          <button class="search-clear" id="search-clear" aria-label="清除搜索" style="display:none;">✕</button>
+          <div class="search-results" id="search-results" role="listbox" style="display:none;"></div>
+        </div>
+
+        <button class="action-btn compact" id="btn-toggle-path" title="关系路径探测器：查找任意两节点的最短关系链" aria-label="查路径">
+          <span class="btn-icon">🧭</span>
+          <span>查路径</span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button class="action-btn compact diy-trigger hide-in-embed" id="btn-toggle-diy" title="高度 DIY 装扮工坊：皮肤、背景、形状、字体、彩蛋水印">
+          <span class="btn-icon">🎨</span>
+          <span>DIY 装扮</span>
+        </button>
+        <button class="action-btn compact primary hide-in-embed" id="btn-open-connect" title="连接并同步你的真实 Notion 空间">
+          <span class="btn-icon">⚡</span>
+          <span id="connect-btn-label">Notion</span>
+        </button>
+        <button class="action-btn compact md-trigger hide-in-embed" id="btn-open-markdown" title="导入 Obsidian 仓库 / Markdown 文件夹，或一键迁移导出">
+          <span class="btn-icon">📂</span>
+          <span>OB / MD</span>
+        </button>
+        <button class="action-btn compact hide-in-embed" id="btn-open-studio" title="手动添加节点、牵线或新建空白画布" aria-label="编辑画布">
+          <span class="btn-icon">＋</span>
+          <span>编辑</span>
+        </button>
+        <button class="action-btn compact hide-in-embed" id="btn-open-embed" title="分享给朋友或生成 Notion 嵌入链接" aria-label="分享与嵌入">
+          <span class="btn-icon">⧉</span>
+          <span>嵌入</span>
+        </button>
+        <button class="icon-btn hide-in-embed" id="btn-open-guide" title="新手引导与快捷键帮助" aria-label="新手引导">
+          <span>?</span>
+        </button>
+        <button class="icon-btn" id="btn-toggle-sidebar" title="筛选与图谱控制台" aria-label="筛选与图谱控制台">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-cycle-theme" title="一键轮换 8 套精选皮肤" aria-label="轮换皮肤">
+          <span id="theme-icon">🌌</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Shortest Path Finder Floating Banner -->
+    <section class="path-banner" id="path-banner" aria-label="关系路径探测器">
+      <div class="path-banner-head">
+        <span class="path-banner-title">🧭 关系路径探测器 · 发现任意两节点间的最短关系链</span>
+        <button class="mini-close" id="btn-close-path" aria-label="关闭路径探测器">✕</button>
+      </div>
+      <div class="path-controls">
+        <select id="path-source" class="path-select" aria-label="起点节点"></select>
+        <button type="button" class="icon-btn mini-icon-btn" id="btn-swap-path" title="交换起点与终点" aria-label="交换起点终点">⇄</button>
+        <select id="path-target" class="path-select" aria-label="终点节点"></select>
+        <button type="button" class="action-btn primary small" id="btn-find-path">探测路径</button>
+        <button type="button" class="subtle-btn small" id="btn-clear-path">清除高亮</button>
+      </div>
+      <div class="path-chain" id="path-chain" style="display:none;"></div>
+    </section>
+
+    <!-- Left Collapsible Controls Drawer -->
+    <aside class="sidebar-drawer" id="sidebar-drawer" aria-label="图谱筛选与设置">
+      <div class="drawer-header">
+        <h3>图谱控制台</h3>
+        <button class="mini-close" id="btn-close-sidebar" aria-label="关闭控制台">✕</button>
+      </div>
+
+      <div class="drawer-scroll">
+        <section class="control-section">
+          <div class="section-title">关系连线筛选</div>
+          <label class="toggle-row">
+            <span class="toggle-label"><i class="legend-line relation"></i>数据库关联 (Relation)</span>
+            <input type="checkbox" id="filter-relation" checked />
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-label"><i class="legend-line hierarchy"></i>页面层级归属</span>
+            <input type="checkbox" id="filter-hierarchy" checked />
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-label"><i class="legend-line mention"></i>正文双向提及 (@)</span>
+            <input type="checkbox" id="filter-mention" checked />
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-label"><i class="legend-line tag"></i>展开标签聚类节点 (#)</span>
+            <input type="checkbox" id="filter-tags" />
+          </label>
+        </section>
+
+        <section class="control-section">
+          <div class="section-title-row">
+            <span class="section-title">分组 / 数据库图例</span>
+            <button class="text-link" id="btn-reset-groups">全部显示</button>
+          </div>
+          <div class="group-list" id="group-list"></div>
+        </section>
+
+        <section class="control-section">
+          <div class="section-title">视觉与高亮深度</div>
+          <div class="depth-toggle-row">
+            <span class="depth-label">邻域高亮深度</span>
+            <div class="depth-segmented" role="group" aria-label="高亮深度">
+              <button type="button" class="depth-btn active" data-depth="1">1 跳直连</button>
+              <button type="button" class="depth-btn" data-depth="2">2 跳扩散</button>
+            </div>
+          </div>
+          <label class="toggle-row">
+            <span>显示节点名称</span>
+            <input type="checkbox" id="opt-labels" checked />
+          </label>
+          <label class="toggle-row">
+            <span>显示关系文字标签</span>
+            <input type="checkbox" id="opt-edge-labels" checked />
+          </label>
+          <label class="toggle-row">
+            <span>显示关系方向箭头</span>
+            <input type="checkbox" id="opt-arrows" checked />
+          </label>
+          <label class="toggle-row">
+            <span>选中时流动星光粒子</span>
+            <input type="checkbox" id="opt-particles" checked />
+          </label>
+        </section>
+
+        <section class="control-section">
+          <div class="section-title">引力与舒展度</div>
+          <div class="slider-row">
+            <div class="slider-head"><span>节点排斥力</span><span id="val-repulsion">1180</span></div>
+            <input type="range" id="slider-repulsion" min="300" max="2400" step="40" value="1180" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>关系连线长度</span><span id="val-distance">195</span></div>
+            <input type="range" id="slider-distance" min="90" max="340" step="5" value="195" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>同组聚拢力度</span><span id="val-cluster">0.08</span></div>
+            <input type="range" id="slider-cluster" min="0" max="0.35" step="0.01" value="0.08" />
+          </div>
+        </section>
+
+        <section class="control-section hide-in-embed">
+          <div class="section-title">全量备份（含 DIY 主题）</div>
+          <div class="btn-grid-2">
+            <button class="subtle-btn" id="btn-export-json">导出 JSON</button>
+            <button class="subtle-btn" id="btn-import-json">导入 JSON</button>
+            <input type="file" id="file-import-json" accept=".json,application/json" style="display:none;" />
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Right DIY Theme Studio Drawer -->
+    <aside class="diy-drawer hide-in-embed" id="diy-drawer" aria-label="DIY 装扮工坊">
+      <div class="diy-drawer-header">
+        <h3>🎨 DIY 装扮工坊</h3>
+        <button class="mini-close" id="btn-close-diy" aria-label="关闭 DIY 装扮工坊">✕</button>
+      </div>
+      <div class="diy-drawer-body" id="diy-drawer-body"></div>
+    </aside>
+
+    <!-- Right Node Detail Inspector -->
+    <aside class="inspector-card" id="inspector-card" aria-label="节点详情">
+      <div class="inspector-top">
+        <div class="inspector-identity">
+          <div class="inspector-orb" id="insp-orb">📄</div>
+          <div class="inspector-titles">
+            <div class="inspector-badges-row">
+              <div class="inspector-group-pill" id="insp-group">分组</div>
+              <span class="inspector-ghost-badge" id="insp-ghost-badge" style="display:none;">👻 待创建双链</span>
+            </div>
+            <h2 class="inspector-title" id="insp-title">节点标题</h2>
+            <div class="inspector-filepath" id="insp-filepath" style="display:none;"></div>
+          </div>
+        </div>
+        <button class="mini-close" id="btn-close-inspector" aria-label="关闭详情">✕</button>
+      </div>
+
+      <div class="inspector-actions">
+        <a class="action-btn primary small" id="insp-open-notion" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">
+          打开 Notion ↗
+        </a>
+        <a class="action-btn obsidian-btn small" id="insp-open-obsidian" href="#" style="display:none;">
+          🟣 在 Obsidian 中打开 ↗
+        </a>
+        <button class="subtle-btn small accent-outline hide-in-embed" id="insp-edit-btn">✏️ 编辑此节点</button>
+        <button class="subtle-btn small" id="insp-pin-btn">📌 固定</button>
+        <button class="subtle-btn small hide-in-embed" id="insp-add-edge-btn">🔗 牵线</button>
+        <button class="subtle-btn small danger hide-in-embed" id="insp-delete-btn" title="从当前画布删除节点">删除</button>
+      </div>
+
+      <div class="inspector-scroll">
+        <p class="inspector-notes" id="insp-notes" style="display:none;"></p>
+
+        <div class="inspector-block" id="insp-tags-block" style="display:none;">
+          <div class="block-label">标签</div>
+          <div class="tag-pills" id="insp-tags"></div>
+        </div>
+
+        <div class="inspector-block" id="insp-props-block" style="display:none;">
+          <div class="block-label">属性信息</div>
+          <div class="props-table" id="insp-props"></div>
+        </div>
+
+        <div class="inspector-block" id="insp-body-block" style="display:none;">
+          <div class="block-label">📄 笔记正文预览</div>
+          <div class="inspector-body-preview" id="insp-body-preview"></div>
+        </div>
+
+        <div class="inspector-block">
+          <div class="block-label">关联的关系网 (<span id="insp-rel-count">0</span>)</div>
+          <div class="relations-list" id="insp-relations"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Toggleable Mini-Map Widget -->
+    <div class="minimap-widget" id="minimap-widget" aria-label="缩略地图">
+      <div class="minimap-header">
+        <span>🗺️ 缩略地图（点击定位）</span>
+        <button type="button" class="minimap-close" id="btn-close-minimap" aria-label="关闭缩略地图">✕</button>
+      </div>
+      <canvas id="minimap-canvas" class="minimap-canvas" width="196" height="128"></canvas>
+    </div>
+
+    <!-- Bottom Floating Dock (5 Layouts + Undo/Redo + Zoom + Minimap + PNG/SVG) -->
+    <nav class="bottom-dock" aria-label="画布工具栏">
+      <div class="dock-group" role="group" aria-label="切换布局">
+        <button class="dock-btn active" data-layout="force" title="星云力导图：自由呼吸的有机关系网">✦ 星云</button>
+        <button class="dock-btn" data-layout="cluster" title="星系分组：按数据库/阵营自动分簇">◎ 分组</button>
+        <button class="dock-btn" data-layout="radial" title="同心星轨：以选中节点为中心展开层级">◉ 星轨</button>
+        <button class="dock-btn" data-layout="tree" title="树状层级：自上而下的清晰知识树/组织架构">🌿 树状</button>
+        <button class="dock-btn" data-layout="circle" title="环形关系：按分组排成圆环，极适合人物关系网">⭕ 环形</button>
+      </div>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <div class="dock-group">
+        <button class="dock-icon hide-in-embed" id="btn-undo" title="撤销 (Ctrl+Z)" disabled>↶</button>
+        <button class="dock-icon hide-in-embed" id="btn-redo" title="重做 (Ctrl+Y)" disabled>↷</button>
+        <button class="dock-icon" id="btn-zoom-out" title="缩小">−</button>
+        <button class="dock-icon" id="btn-fit" title="适应全屏，居中显示全部">⊡</button>
+        <button class="dock-icon" id="btn-zoom-in" title="放大">＋</button>
+        <button class="dock-icon" id="btn-reheat" title="重新舒展星图">↻</button>
+        <button class="dock-icon" id="btn-toggle-minimap" title="开关缩略地图">🗺️</button>
+        <button class="dock-icon" id="btn-export-png" title="导出高清 PNG 图片">📷</button>
+        <button class="dock-icon" id="btn-export-svg" title="导出矢量 SVG 图像">📐</button>
+      </div>
+    </nav>
+
+    <!-- Helpful Bottom-Left Hint -->
+    <div class="canvas-hint hide-in-embed" id="canvas-hint">
+      拖入 .md / Obsidian 文件夹可直出星图 · 右键画布/节点快捷操作 · Shift+拖动直接牵线 · Ctrl+Z 撤销
+    </div>
+
+    <!-- Right-Click Context Menu -->
+    <div class="context-menu" id="context-menu" role="menu"></div>
+
+    <!-- Shift+Drag Quick Link Popover -->
+    <div class="quick-link-popover" id="quick-link-popover" role="dialog" aria-label="快速建立连线">
+      <div class="quick-link-title" id="quick-link-title">🔗 建立关系连线</div>
+      <input type="text" id="quick-link-label" class="diy-text-input" placeholder="输入关系名称（默认：关联）" />
+      <div class="quick-link-style-row">
+        <select id="quick-link-line-style" class="diy-text-input" aria-label="连线样式">
+          <option value="solid">实线</option>
+          <option value="dashed">虚线</option>
+          <option value="dotted">点线</option>
+          <option value="double">双线</option>
+        </select>
+        <input type="color" id="quick-link-color" class="diy-color-picker" value="#7C9CFF" title="自定义连线颜色" />
+        <label class="checkbox-inline compact-chk" title="勾选后使用自定义颜色">
+          <input type="checkbox" id="quick-link-use-color" />
+          <span>着色</span>
+        </label>
+      </div>
+      <div class="quick-link-actions">
+        <button type="button" class="subtle-btn small" id="btn-quick-link-cancel">取消</button>
+        <button type="button" class="action-btn primary small" id="btn-quick-link-confirm">确认牵线</button>
+      </div>
+    </div>
+
+    <!-- Modal 0: Template Library -->
+    <div class="modal-backdrop" id="modal-templates" role="dialog" aria-modal="true" aria-labelledby="templates-modal-title" style="display:none;">
+      <div class="modal-card modal-wide">
+          <div class="modal-header">
+          <div>
+            <h2 id="templates-modal-title">📚 灵感模板库</h2>
+            <p class="modal-sub">一键切换 5 套高颜值中文关系网模板，或切回你的 Notion / 本地 Obsidian 笔记库</p>
+          </div>
+          <button class="mini-close" data-close-modal="modal-templates" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="template-options-bar">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chk-template-apply-skin" />
+              <span>切换模板时同时套用该模板推荐的皮肤风格（不勾选则保留我当前的 DIY 装扮）</span>
+            </label>
+          </div>
+
+          <div class="template-grid" id="template-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 1: Connect Notion API (with Multi-DB + DIY Property Mapping) -->
+    <div class="modal-backdrop" id="modal-connect" role="dialog" aria-modal="true" aria-labelledby="connect-modal-title" style="display:none;">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2 id="connect-modal-title">⚡ 连接你的 Notion 空间</h2>
+            <p class="modal-sub">支持多数据库合并同步、DIY 字段映射（头像/分组/大小权重/关系色），一键点亮星图</p>
+          </div>
+          <button class="mini-close" data-close-modal="modal-connect" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="offline-notice" id="offline-notice" style="display:none;">
+            <strong>💡 提示：你现在是直接双击 HTML 离线打开的</strong><br />
+            浏览器出于安全限制，不允许静态网页直接访问 Notion 接口。如需同步真实 Notion：<br />
+            请双击文件夹里的 <code>启动Notion关系网.bat</code>（或免费部署到 Vercel）！
+          </div>
+
+          <div class="env-token-banner" id="env-token-banner" style="display:none;">
+            <span>✨ 检测到服务器已配置环境变量 <code>NOTION_TOKEN</code>，你可以直接点下方按钮同步，无需重复填写密钥！</span>
+          </div>
+
+          <div class="form-group">
+            <label for="input-notion-token">Notion Integration Token（内部集成密钥）</label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="input-notion-token"
+                class="text-input"
+                placeholder="粘贴 ntn_... 或 secret_... 开头的密钥"
+                autocomplete="off"
+              />
+              <button type="button" class="inline-eye" id="btn-toggle-token-vis" title="显示或隐藏密钥">👁</button>
+            </div>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chk-remember-token" checked />
+              <span>仅保存在我当前浏览器的本地存储中（不会上传给任何第三方）</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="input-database-id">指定一个或多个数据库链接 / ID（可选，每行一个或用逗号分隔；留空扫描全部已授权页面）</label>
+            <textarea
+              id="input-database-id"
+              class="text-input"
+              rows="2"
+              placeholder="可粘贴多个 Notion 数据库网址，换行或用逗号隔开&#10;例如：https://www.notion.so/xxxx"
+            ></textarea>
+          </div>
+
+          <div class="form-checks">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chk-include-mentions" />
+              <span>深度扫描页面正文中的 <strong>@提及 / 页面链接</strong>（实现 Obsidian 级双向链接，页面多时会多花几秒）</span>
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chk-auto-tags" />
+              <span>同步后自动展开 Select / Multi-select 标签聚类节点</span>
+            </label>
+          </div>
+
+          <!-- Collapsible DIY Field Mapping -->
+          <details class="setup-guide diy-mapping-details" id="notion-mapping-details">
+            <summary>🎛️ 高级 DIY 字段映射（自定义分组、头像图片、节点大小权重与连线白名单）</summary>
+            <div class="mapping-grid">
+              <div class="form-group">
+                <label for="map-group-prop">按属性分组着色（Select / Status）</label>
+                <input type="text" id="map-group-prop" class="text-input" list="dl-prop-groupable" placeholder="如：阵营 / 分类 / 状态（留空按数据库分组）" />
+              </div>
+              <div class="form-group">
+                <label for="map-avatar-prop">头像图片属性（Files / URL）</label>
+                <input type="text" id="map-avatar-prop" class="text-input" list="dl-prop-imageable" placeholder="如：头像 / 封面图 / Avatar" />
+              </div>
+              <div class="form-group">
+                <label for="map-size-prop">节点大小权重属性（Number）</label>
+                <input type="text" id="map-size-prop" class="text-input" list="dl-prop-numeric" placeholder="如：评分 / 重要度 / 字数" />
+              </div>
+              <div class="form-group">
+                <label for="map-notes-prop">简介备注属性（Rich Text）</label>
+                <input type="text" id="map-notes-prop" class="text-input" list="dl-prop-text" placeholder="如：简介 / 一句话总结 / 备注" />
+              </div>
+              <div class="form-group mapping-span-2">
+                <label for="map-rel-whitelist">仅同步指定 Relation 属性（逗号分隔，留空同步全部）</label>
+                <input type="text" id="map-rel-whitelist" class="text-input" list="dl-prop-relations" placeholder="如：挚友, 师徒, 灵感来源" />
+              </div>
+              <div class="form-group mapping-span-2">
+                <label for="map-edge-colors">关系连线专属颜色（格式：属性名=#颜色，逗号分隔，可选）</label>
+                <input type="text" id="map-edge-colors" class="text-input" placeholder="如：挚友=#F48FB1, 敌对=#94A3B8, 同盟=#FFD166" />
+              </div>
+              <div class="mapping-span-2">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="map-cover-avatar" />
+                  <span>若节点没有头像属性，自动使用 Notion <strong>页面封面 / 图标图片</strong>作为节点头像</span>
+                </label>
+              </div>
+            </div>
+            <div class="mapping-hint" id="mapping-props-hint">💡 同步一次 Notion 后，以上输入框会自动弹出你数据库里真实存在的字段候选列表！</div>
+            <datalist id="dl-prop-groupable"></datalist>
+            <datalist id="dl-prop-imageable"></datalist>
+            <datalist id="dl-prop-numeric"></datalist>
+            <datalist id="dl-prop-text"></datalist>
+            <datalist id="dl-prop-relations"></datalist>
+          </details>
+
+          <div class="error-banner" id="connect-error" style="display:none;"></div>
+
+          <details class="setup-guide">
+            <summary>📖 零基础 3 分钟教程：如何获取 Notion 密钥并授权页面？（点我展开）</summary>
+            <ol class="guide-steps">
+              <li>
+                <strong>第一步 · 创建机器人：</strong>
+                打开 Notion 官方集成页
+                <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener noreferrer">notion.so/profile/integrations ↗</a>，
+                点击 <code>+ New integration</code>，随便起个名字（例如「我的关系网」），选好你的工作区后点保存。
+              </li>
+              <li>
+                <strong>第二步 · 复制密钥：</strong>
+                在刚创建的集成页面里找到 <code>Internal Integration Secret</code>，点击 <strong>Show → Copy</strong>，把 <code>ntn_</code> 开头的一串字符粘贴到上面输入框。
+              </li>
+              <li>
+                <strong>第三步 · 给页面授权（最关键！）：</strong>
+                回到你想画关系网的 Notion 页面或数据库，点击页面<strong>右上角的「···」</strong> → 找到 <strong>「Connections / Connect to（连接）」</strong> → 搜索并勾选你刚才建的「我的关系网」。
+              </li>
+              <li>
+                <strong>第四步 · 立刻生成：</strong>
+                点击下面的「开始同步并点亮关系网」，你的 Notion 笔记与 Relation 关联就会瞬间化作星图！
+              </li>
+            </ol>
+          </details>
+        </div>
+
+        <div class="modal-footer">
+          <button class="subtle-btn" data-close-modal="modal-connect">先看看示例</button>
+          <button class="action-btn primary" id="btn-sync-notion">
+            <span id="sync-btn-text">✦ 开始同步并点亮关系网</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 2: Studio Editor (Add Node / Edge / Blank) -->
+    <div class="modal-backdrop" id="modal-studio" role="dialog" aria-modal="true" aria-labelledby="studio-modal-title" style="display:none;">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 id="studio-modal-title">✏️ 关系网工坊</h2>
+            <p class="modal-sub">自由添加自定义形状/头像节点、设定炫彩关系连线，或新建空白画布</p>
+          </div>
+          <button class="mini-close" data-close-modal="modal-studio" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="studio-tabs">
+          <button class="tab-btn active" data-studio-tab="node">新增节点</button>
+          <button class="tab-btn" data-studio-tab="edge">连接两个节点</button>
+          <button class="tab-btn" data-studio-tab="blank">新建空白画布</button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Tab: Add Node -->
+          <div class="studio-pane active" id="pane-node">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="studio-node-label">名称 *</label>
+                <input type="text" id="studio-node-label" class="text-input" placeholder="如：林知夏 / 读书笔记" />
+              </div>
+              <div class="form-group">
+                <label for="studio-node-emoji">图标 Emoji</label>
+                <input type="text" id="studio-node-emoji" class="text-input" value="🌟" maxlength="4" />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="studio-node-shape">节点形状</label>
+                <select id="studio-node-shape" class="text-input">
+                  <option value="">跟随全局 DIY 形状</option>
+                  <option value="circle">● 圆形</option>
+                  <option value="rounded">▢ 圆角卡片</option>
+                  <option value="hexagon">⬡ 六边形</option>
+                  <option value="diamond">◆ 菱形</option>
+                  <option value="star">★ 星形</option>
+                  <option value="heart">♥ 爱心</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="studio-node-size">大小比例 (<span id="studio-node-size-val">1.0</span>x)</label>
+                <input type="range" id="studio-node-size" min="0.6" max="2.2" step="0.05" value="1" class="range-input" />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="studio-node-group">分组 / 阵营 / 数据库</label>
+                <input type="text" id="studio-node-group" class="text-input" placeholder="如：主角团 / 灵感库" />
+              </div>
+              <div class="form-group">
+                <label for="studio-node-color">节点颜色</label>
+                <div class="color-swatches" id="studio-color-swatches"></div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="studio-node-avatar">头像图片（URL 或本地上传，可选）</label>
+              <div class="node-edit-avatar-row">
+                <img id="studio-node-avatar-preview" class="node-edit-avatar-preview" alt="" style="display:none;" />
+                <input type="text" id="studio-node-avatar" class="text-input" placeholder="粘贴图片网址，或点右侧上传" />
+                <button type="button" class="subtle-btn small" id="btn-studio-upload-avatar">上传</button>
+                <input type="file" id="file-studio-avatar" accept="image/*" style="display:none;" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="studio-node-tags">标签（用逗号分隔，可选）</label>
+              <input type="text" id="studio-node-tags" class="text-input" placeholder="如：核心人物, 温柔, 摄影" />
+            </div>
+            <div class="form-group">
+              <label for="studio-node-url">关联的 Notion 页面链接（可选）</label>
+              <input type="url" id="studio-node-url" class="text-input" placeholder="https://www.notion.so/..." />
+            </div>
+            <div class="form-group">
+              <label for="studio-node-notes">简介 / 备注（可选）</label>
+              <textarea id="studio-node-notes" class="text-input" rows="2" placeholder="点击该节点时展示的小卡片简介…"></textarea>
+            </div>
+            <div class="modal-inline-actions">
+              <button class="action-btn primary" id="btn-studio-create-node">＋ 添加到关系网</button>
+            </div>
+          </div>
+
+          <!-- Tab: Add Edge -->
+          <div class="studio-pane" id="pane-edge">
+            <div class="form-group">
+              <label for="studio-edge-source">起点节点</label>
+              <select id="studio-edge-source" class="text-input"></select>
+            </div>
+            <div class="form-group">
+              <label for="studio-edge-target">终点节点</label>
+              <select id="studio-edge-target" class="text-input"></select>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="studio-edge-label">关系名称</label>
+                <input type="text" id="studio-edge-label" class="text-input" placeholder="如：挚友 / 师徒 / 关联 / 启发" />
+              </div>
+              <div class="form-group">
+                <label for="studio-edge-line-style">连线样式</label>
+                <select id="studio-edge-line-style" class="text-input">
+                  <option value="solid">实线</option>
+                  <option value="dashed">虚线</option>
+                  <option value="dotted">点线</option>
+                  <option value="double">双线（特别羁绊）</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="studio-edge-type">关系类别</label>
+                <select id="studio-edge-type" class="text-input">
+                  <option value="relation">数据库关联 (Relation)</option>
+                  <option value="hierarchy">层级从属 (Hierarchy)</option>
+                  <option value="mention">提及引用 (@Mention)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>自定义连线颜色（可选）</label>
+                <div class="edge-color-inline">
+                  <input type="color" id="studio-edge-color" class="diy-color-picker" value="#F48FB1" />
+                  <label class="checkbox-inline">
+                    <input type="checkbox" id="studio-edge-use-color" />
+                    <span>启用专属色</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div class="modal-inline-actions">
+              <button class="action-btn primary" id="btn-studio-create-edge">🔗 建立关系连线</button>
+            </div>
+          </div>
+
+          <!-- Tab: Blank Canvas -->
+          <div class="studio-pane" id="pane-blank">
+            <div class="blank-card">
+              <p>想要从零开始亲手画一张人物关系网或思维星图？你可以清空当前画布，并随时通过「导出 JSON」永久保存（包含你的 DIY 皮肤装扮）。</p>
+              <div class="form-group">
+                <label for="studio-canvas-name">新关系网标题</label>
+                <input type="text" id="studio-canvas-name" class="text-input" value="我的专属关系网" />
+              </div>
+              <button class="action-btn primary" id="btn-studio-reset-blank">✨ 创建空白关系网</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 2B: Full Existing Node DIY Editor -->
+    <div class="modal-backdrop" id="modal-node-edit" role="dialog" aria-modal="true" aria-labelledby="node-edit-modal-title" style="display:none;">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 id="node-edit-modal-title">✏️ DIY 编辑节点</h2>
+            <p class="modal-sub">自由定制此节点的形状、大小、头像、色彩与简介</p>
+          </div>
+          <button class="mini-close" data-close-modal="modal-node-edit" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="ghost-convert-banner" id="edit-ghost-convert-wrap" style="display:none;">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="edit-convert-ghost" checked />
+              <span>✨ 将此「待创建双链」转为正式节点（完善内容并在迁移导出时生成独立 <code>.md</code> 笔记）</span>
+            </label>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="edit-node-label">节点名称 *</label>
+              <input type="text" id="edit-node-label" class="text-input" />
+            </div>
+            <div class="form-group">
+              <label for="edit-node-emoji">图标 Emoji</label>
+              <input type="text" id="edit-node-emoji" class="text-input" maxlength="4" />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="edit-node-shape">节点造型</label>
+              <select id="edit-node-shape" class="text-input">
+                <option value="">跟随全局 DIY 造型</option>
+                <option value="circle">● 圆形</option>
+                <option value="rounded">▢ 圆角卡片</option>
+                <option value="hexagon">⬡ 六边形</option>
+                <option value="diamond">◆ 菱形</option>
+                <option value="star">★ 星形</option>
+                <option value="heart">♥ 爱心</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="edit-node-size">大小比例 (<span id="edit-node-size-val">1.0</span>x)</label>
+              <input type="range" id="edit-node-size" min="0.6" max="2.2" step="0.05" value="1" class="range-input" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-node-avatar">头像图片（URL 或上传本地照片，自动裁切进节点造型）</label>
+            <div class="node-edit-avatar-row">
+              <img id="edit-node-avatar-preview" class="node-edit-avatar-preview" alt="" style="display:none;" />
+              <input type="text" id="edit-node-avatar" class="text-input" placeholder="图片链接或点右侧上传本地图片" />
+              <button type="button" class="subtle-btn small" id="btn-edit-upload-avatar">上传</button>
+              <button type="button" class="subtle-btn small" id="btn-edit-clear-avatar" title="清除头像">清除</button>
+              <input type="file" id="file-edit-avatar" accept="image/*" style="display:none;" />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="edit-node-group">所属分组</label>
+              <input type="text" id="edit-node-group" class="text-input" />
+            </div>
+            <div class="form-group">
+              <label>节点色彩</label>
+              <div class="color-swatches" id="edit-color-swatches"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-node-tags">标签（逗号分隔）</label>
+            <input type="text" id="edit-node-tags" class="text-input" />
+          </div>
+
+          <div class="form-group">
+            <label for="edit-node-url">Notion 页面链接（可选）</label>
+            <input type="url" id="edit-node-url" class="text-input" placeholder="https://www.notion.so/..." />
+          </div>
+
+          <div class="form-group">
+            <label for="edit-node-notes">简介 / 备注</label>
+            <textarea id="edit-node-notes" class="text-input" rows="2"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="subtle-btn" data-close-modal="modal-node-edit">取消</button>
+          <button class="action-btn primary" id="btn-save-node-edit">✨ 保存修改</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 2C: Edit Single Edge -->
+    <div class="modal-backdrop" id="modal-edge-edit" role="dialog" aria-modal="true" aria-labelledby="edge-edit-modal-title" style="display:none;">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 id="edge-edit-modal-title">🔗 编辑关系连线</h2>
+            <p class="modal-sub" id="edge-edit-endpoints">自定义关系名称、连线样式与专属颜色</p>
+          </div>
+          <button class="mini-close" data-close-modal="modal-edge-edit" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="edit-edge-label">关系标签文字</label>
+            <input type="text" id="edit-edge-label" class="text-input" placeholder="如：挚友 / 师徒 / 宿敌 / 灵感来源" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="edit-edge-line-style">线条样式</label>
+              <select id="edit-edge-line-style" class="text-input">
+                <option value="">跟随关系类别默认</option>
+                <option value="solid">实线</option>
+                <option value="dashed">虚线</option>
+                <option value="dotted">点线</option>
+                <option value="double">双线（特别羁绊）</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="edit-edge-type">关系类别</label>
+              <select id="edit-edge-type" class="text-input">
+                <option value="relation">数据库关联</option>
+                <option value="hierarchy">层级从属</option>
+                <option value="mention">正文提及</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>专属连线颜色</label>
+            <div class="edge-color-inline">
+              <input type="color" id="edit-edge-color" class="diy-color-picker" value="#F48FB1" />
+              <label class="checkbox-inline">
+                <input type="checkbox" id="edit-edge-use-color" />
+                <span>覆盖主题色，使用自定义专属颜色</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="subtle-btn danger" id="btn-delete-edge-in-modal">删除连线</button>
+          <button class="subtle-btn" data-close-modal="modal-edge-edit">取消</button>
+          <button class="action-btn primary" id="btn-save-edge-edit">保存连线</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 1B: Obsidian & Markdown Studio (Import + Notion ⇄ OB/MD Migration) -->
+    <div class="modal-backdrop" id="modal-markdown" role="dialog" aria-modal="true" aria-labelledby="markdown-modal-title" style="display:none;">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2 id="markdown-modal-title">📂 Obsidian &amp; Markdown 星图工坊</h2>
+            <p class="modal-sub">无缝打通 Notion · Obsidian · 标准 Markdown 三大笔记世界：导入成星图，或一键迁移打包导出</p>
+          </div>
+          <button class="mini-close" data-close-modal="modal-markdown" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="studio-tabs md-tabs">
+          <button type="button" class="tab-btn active" data-md-tab="import">📂 导入 Obsidian / Markdown 笔记库</button>
+          <button type="button" class="tab-btn" data-md-tab="export">🚚 迁移导出到 Obsidian / 标准 Markdown</button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Tab 1: Import Obsidian / Markdown Vault -->
+          <div class="md-pane active" id="md-pane-import">
+            <div class="md-section-card">
+              <div class="md-section-head">
+                <strong>方式一 · 浏览器直接选文件夹 / 拖拽（离线也能用！）</strong>
+                <span class="md-pill-badge">纯本地零上传</span>
+              </div>
+              <div class="md-dropzone" id="md-dropzone" role="button" tabindex="0" aria-label="拖拽或选择 Obsidian 仓库或 Markdown 文件夹">
+                <div class="md-dropzone-icon">📂</div>
+                <div class="md-dropzone-title">将整个 Obsidian 仓库或 <code>.md</code> 文件夹拖到这里</div>
+                <div class="md-dropzone-sub">自动识别 YAML Frontmatter 属性、<code>[[双向链接]]</code>、相对路径链接、<code>#标签</code> 与本地头像图片</div>
+                <div class="md-dropzone-actions">
+                  <button type="button" class="action-btn primary small" id="btn-md-pick-folder">📁 选择文件夹 / Vault</button>
+                  <button type="button" class="subtle-btn small" id="btn-md-pick-files">📄 选择多个 .md 文件</button>
+                </div>
+                <input type="file" id="input-md-folder" webkitdirectory multiple style="display:none;" />
+                <input type="file" id="input-md-files" accept=".md,.markdown,image/*" multiple style="display:none;" />
+              </div>
+            </div>
+
+            <div class="md-section-card" id="md-local-section">
+              <div class="md-section-head">
+                <strong>方式二 · 本地服务直连文件夹（推荐，一键刷新同步！）</strong>
+                <span class="md-pill-badge accent">实时路径同步</span>
+              </div>
+              <div class="offline-notice" id="md-local-offline-hint" style="display:none;">
+                <strong>💡 提示：当前处于离线静态或云端模式</strong><br />
+                浏览器安全策略不允许直接按硬盘路径读取文件夹。你可以直接使用上方的 <strong>「方式一」</strong> 选文件夹/拖拽；若在本机运行 <code>启动Notion关系网.bat</code>，即可开启路径直连与一键刷新！
+              </div>
+              <div id="md-local-controls">
+                <div class="copy-row">
+                  <input
+                    type="text"
+                    id="input-md-dir-path"
+                    class="text-input"
+                    placeholder="输入本地文件夹路径，如 D:\Notes\MyObsidianVault"
+                    autocomplete="off"
+                  />
+                  <button type="button" class="action-btn primary small" id="btn-md-sync-local">
+                    <span id="md-sync-btn-text">🔄 读取本地文件夹</span>
+                  </button>
+                </div>
+                <div class="diy-help-text" style="margin-top:6px;">
+                  会自动记忆你上次填写的路径，随时改完笔记回来点一下「🔄 读取本地文件夹」就能刷新整张星图！
+                </div>
+              </div>
+            </div>
+
+            <div class="md-section-card">
+              <div class="md-section-head">
+                <strong>🎛️ 解析 DIY 选项</strong>
+              </div>
+              <div class="form-checks">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="chk-md-ghost-nodes" checked />
+                  <span>显示未创建的 <code>[[幽灵双链]]</code> 节点（像 Obsidian 原生图谱一样发现尚未撰写的灵感坑）</span>
+                </label>
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="chk-md-folder-nodes" />
+                  <span>把文件夹也显示为层级节点（生成 📁 目录星系枢纽，适合按目录浏览大仓库）</span>
+                </label>
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="chk-md-fm-relations" checked />
+                  <span>将 YAML Frontmatter 里的 <code>[[双链]]</code> 属性识别为带名称的关系（如 <code>师徒: "[[顾清辞]]"</code>）</span>
+                </label>
+              </div>
+              <div class="md-reparse-bar" id="md-reparse-bar" style="display:none;">
+                <button type="button" class="subtle-btn small" id="btn-md-reparse">✨ 按以上选项重新解析当前笔记库</button>
+              </div>
+            </div>
+
+            <div class="error-banner" id="md-import-error" style="display:none;"></div>
+          </div>
+
+          <!-- Tab 2: Migration & Export to Obsidian / Standard Markdown -->
+          <div class="md-pane" id="md-pane-export">
+            <div class="privacy-callout md-export-intro">
+              <p>无论当前画布是你的 <strong>Notion 空间</strong>、还是 <strong>手工 DIY 的关系网</strong>，都能一键打包迁移成标准的 Obsidian 仓库或纯 Markdown 文件夹！</p>
+              <div class="md-export-summary" id="md-export-summary"></div>
+            </div>
+
+            <div class="md-format-grid" role="radiogroup" aria-label="选择迁移导出格式">
+              <div class="md-format-card active" id="card-export-obsidian" data-export-format="obsidian" role="radio" aria-checked="true" tabindex="0">
+                <div class="md-format-head">
+                  <span class="md-format-title">🟣 Obsidian 仓库包 (<code>.zip</code>)</span>
+                  <span class="md-format-check" aria-hidden="true">✓</span>
+                </div>
+                <p class="md-format-desc">
+                  自动生成 YAML Frontmatter 属性、<code>[[双向链接]]</code> 关系网、标签与总览页，解压后用 Obsidian「打开本地仓库」立刻看到完整关系图谱！
+                </p>
+              </div>
+
+              <div class="md-format-card" id="card-export-markdown" data-export-format="markdown" role="radio" aria-checked="false" tabindex="0">
+                <div class="md-format-head">
+                  <span class="md-format-title">📝 标准 Markdown 文件夹 (<code>.zip</code>)</span>
+                  <span class="md-format-check" aria-hidden="true">✓</span>
+                </div>
+                <p class="md-format-desc">
+                  生成通用相对路径 <code>[链接](./...)</code> 与 <code>README.md</code> 总目录（含 Mermaid 关系图），Typora / VS Code / GitHub 通用！
+                </p>
+              </div>
+            </div>
+
+            <div class="md-notion-body-box" id="md-notion-body-wrap" style="display:none;">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="chk-export-notion-body" />
+                <span><strong>✨ 同时抓取 Notion 页面正文块转换为 Markdown 正文</strong>（自动转换标题 / 列表 / 待办 / 代码块 / 引用 / Callout，页面较多时会多花几秒）</span>
+              </label>
+            </div>
+
+            <div class="md-export-actions">
+              <button type="button" class="action-btn obsidian-btn" id="btn-export-obsidian-zip">
+                🟣 下载 Obsidian 仓库 (.zip)
+              </button>
+              <button type="button" class="action-btn primary" id="btn-export-markdown-zip">
+                📝 下载标准 Markdown (.zip)
+              </button>
+            </div>
+
+            <div class="md-section-card" id="md-local-export-section" style="display:none;">
+              <div class="md-section-head">
+                <strong>📁 或直接写入本机文件夹（本地服务专属，免解压！）</strong>
+                <span class="md-pill-badge" id="md-local-format-badge">当前格式：Obsidian</span>
+              </div>
+              <div class="copy-row">
+                <input
+                  type="text"
+                  id="input-md-export-dir"
+                  class="text-input"
+                  placeholder="输入目标文件夹路径，如 D:\Notes\NotionToObsidian"
+                  autocomplete="off"
+                />
+                <button type="button" class="subtle-btn small accent-outline" id="btn-export-local-dir">
+                  <span id="md-export-dir-btn-text">📁 直接写入本地文件夹</span>
+                </button>
+              </div>
+              <div class="env-token-banner" id="md-export-success" style="display:none;margin-top:8px;"></div>
+            </div>
+
+            <div class="error-banner" id="md-export-error" style="display:none;"></div>
+
+            <details class="setup-guide">
+              <summary>📖 Notion 迁移到 Obsidian / MD 贴心指南（点我展开）</summary>
+              <ol class="guide-steps">
+                <li>
+                  <strong>解压并用 Obsidian 打开：</strong>
+                  下载 <code>-obsidian-vault.zip</code> 后完整解压到一个文件夹；打开 Obsidian 客户端 → 选择 <strong>「打开本地仓库（Open folder as vault）」</strong> 选中该文件夹，点击左侧「关系图谱」立刻就能看到全部连线与 <code>_欢迎页·关系总览.md</code>！
+                </li>
+                <li>
+                  <strong><code>[[双向链接]]</code> 与 YAML Frontmatter 如何工作：</strong>
+                  每篇导出的笔记顶部都带有规范的 YAML 属性区（含标题、分组、颜色、标签、原 Notion 链接及你的 <code>Relation</code> 关系双链），正文下方还会贴心列出全部正/反向关联，Obsidian 的「属性面板」与「反向链接」开箱即用！
+                </li>
+                <li>
+                  <strong>标准 Markdown 与多工具通用：</strong>
+                  选择「标准 Markdown」会改用标准相对路径 <code>[笔记](../分组/笔记.md)</code> 并附上带 <strong>Mermaid 关系图</strong> 的 <code>README.md</code>，放进 GitHub、VS Code 或 Typora 都能直接点击跳转。
+                </li>
+                <li>
+                  <strong>完整搬家 Notion 正文：</strong>
+                  在本地服务或已连接 Notion 后，勾选上方的「抓取 Notion 页面正文块」，就会把每个 Notion 页面的标题、待办清单、列表、代码块、引用与 Callout 一并转为干净的 Markdown 正文！
+                </li>
+              </ol>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 3: Share with Friends & Embed into Notion -->
+    <div class="modal-backdrop" id="modal-embed" role="dialog" aria-modal="true" aria-labelledby="embed-modal-title" style="display:none;">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2 id="embed-modal-title">📤 分享给朋友 &amp; 嵌入 Notion</h2>
+            <p class="modal-sub">支持带 DIY 皮肤与水印参数生成 Notion `/embed` 链接，也可一键打包当前星图发给朋友</p>
+          </div>
+          <button class="mini-close" data-close-modal="modal-embed" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="studio-tabs share-tabs">
+          <button class="tab-btn active" data-share-tab="notion-embed">⧉ 嵌入 Notion</button>
+          <button class="tab-btn" data-share-tab="snapshot">✨ 分享当前星图</button>
+          <button class="tab-btn" data-share-tab="invite">💌 邀请朋友一起用</button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Share Tab 1: Embed into Notion -->
+          <div class="share-pane active" id="share-pane-notion-embed">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="embed-skin">嵌入皮肤 preset</label>
+                <select id="embed-skin" class="text-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="embed-layout">默认布局</label>
+                <select id="embed-layout" class="text-input">
+                  <option value="force">✦ 星云力导图</option>
+                  <option value="cluster">◎ 星系分组</option>
+                  <option value="radial">◉ 同心星轨</option>
+                  <option value="tree">🌿 树状层级</option>
+                  <option value="circle">⭕ 环形关系</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="embed-decor">环境粒子装饰</label>
+                <select id="embed-decor" class="text-input">
+                  <option value="">跟随皮肤默认</option>
+                  <option value="stars">✨ 闪烁星海</option>
+                  <option value="petals">🌸 飘落樱花</option>
+                  <option value="fireflies">🪲 漂浮萤火虫</option>
+                  <option value="dots">⋯ 极简点阵</option>
+                  <option value="grid">▦ 手账网格</option>
+                  <option value="none">○ 纯净无装饰</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="embed-watermark">右下角专属水印（可选）</label>
+                <input type="text" id="embed-watermark" class="text-input" placeholder="如：送给最好的你 ✨" maxlength="48" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="embed-url-output">生成的 Notion 嵌入链接（不会暴露你的密钥）</label>
+              <div class="copy-row">
+                <input type="text" id="embed-url-output" class="text-input" readonly />
+                <button class="action-btn primary small" id="btn-copy-embed">复制链接</button>
+                <a class="subtle-btn small" id="btn-preview-embed" href="#" target="_blank" rel="noopener noreferrer">预览 ↗</a>
+              </div>
+            </div>
+
+            <div class="embed-tip-box">
+              <strong>📌 在 Notion 里怎么用？</strong>
+              <ol>
+                <li>在 Vercel 免费部署后，到 Vercel 后台环境变量里填上你自己的 <code>NOTION_TOKEN</code>（链接里不暴露密码）。</li>
+                <li>打开你的 Notion 页面，输入 <code>/embed</code>，粘贴上面链接，拉宽边框，带专属皮肤的关系网就住在你的 Notion 里啦！</li>
+              </ol>
+            </div>
+          </div>
+
+          <!-- Share Tab 2: Snapshot Link -->
+          <div class="share-pane" id="share-pane-snapshot">
+            <p class="modal-sub" style="font-size:13px;">
+              把当前画布上的所有节点、关系与当前 DIY 皮肤打包进一条链接发给朋友。对方无需登录、无需配置 Notion，点开就能浏览和拖动！
+            </p>
+            <div class="form-group">
+              <label for="snapshot-url-output">当前关系网快照链接</label>
+              <div class="copy-row">
+                <input type="text" id="snapshot-url-output" class="text-input" readonly placeholder="点击右侧按钮生成链接" />
+                <button class="action-btn primary small" id="btn-copy-snapshot">生成并复制</button>
+              </div>
+            </div>
+            <div class="embed-tip-box" id="snapshot-status-tip">
+              💡 适合分享你亲手画的人物关系网、纪念星图或学习图谱；如果节点较多或包含本地上传头像，建议使用左侧控制台「导出 JSON」发文件给朋友导入（完整保留 DIY 主题与图片）。
+            </div>
+          </div>
+
+          <!-- Share Tab 3: Invite Friends -->
+          <div class="share-pane" id="share-pane-invite">
+            <div class="privacy-callout">
+              <strong>🔒 放心分享给任何人用：</strong>
+              本站采用纯本地存储机制，<strong>不会保存任何人的 Notion 密钥或笔记</strong>。每位朋友打开这个网址后，都可以绑定<strong>她自己的 Notion</strong>并自由 DIY 专属皮肤，彼此数据完全独立！
+            </div>
+            <div class="form-group">
+              <label for="invite-url-output">朋友专属体验链接（打开后会自动弹出 3 步新手引导）</label>
+              <div class="copy-row">
+                <input type="text" id="invite-url-output" class="text-input" readonly />
+                <button class="action-btn primary small" id="btn-copy-invite">复制发给朋友</button>
+              </div>
+            </div>
+            <div class="embed-tip-box">
+              <strong>🌍 想让朋友不用下载代码、点开链接就能用？</strong>
+              <ol>
+                <li>把整个文件夹上传到 GitHub，用免费平台 <strong>Vercel</strong> 一键部署（30 秒免费获得永久网址）。</li>
+                <li>如果想做成<strong>「所有人都能用的公共版」</strong>，部署时<strong>不要</strong>填 <code>NOTION_TOKEN</code> 环境变量——这样每个打开网址的朋友都可以点「连接 Notion」填她自己的密钥！</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 4: Friendly Interactive Onboarding Guide -->
+    <div class="modal-backdrop" id="modal-onboarding" role="dialog" aria-modal="true" aria-labelledby="onboard-title" style="display:none;">
+      <div class="modal-card modal-wide onboard-card">
+        <div class="onboard-top">
+          <div class="onboard-dots" id="onboard-dots" aria-label="引导步骤">
+            <button class="step-dot active" data-step="0" aria-label="第 1 步"></button>
+            <button class="step-dot" data-step="1" aria-label="第 2 步"></button>
+            <button class="step-dot" data-step="2" aria-label="第 3 步"></button>
+          </div>
+          <button class="mini-close" id="btn-skip-onboard" aria-label="跳过引导">✕</button>
+        </div>
+
+        <div class="onboard-body">
+          <!-- Step 1 -->
+          <div class="onboard-step active" data-step-pane="0">
+            <div class="onboard-badge">✨ 欢迎来到 Notion 关系网 · DIY 星图工坊</div>
+            <h2 id="onboard-title" class="onboard-heading">让散落的 Notion 笔记与人物，连成一片会呼吸的专属星海</h2>
+            <p class="onboard-desc">
+              完全零代码、高度可 DIY！无论是知识库双向图谱、小说人物羁绊，还是送给朋友的纪念星图，都能随心装扮：
+            </p>
+            <div class="onboard-grid-3">
+              <div class="onboard-tile">
+                <div class="tile-icon">🎨</div>
+                <div class="tile-title">8 套皮肤 + 自由装扮</div>
+                <div class="tile-text">樱落手账、森林抹茶、深海极光、奶油马卡龙……还能换背景图、改节点形状、上传头像、加专属水印！</div>
+              </div>
+              <div class="onboard-tile">
+                <div class="tile-icon">⚡</div>
+                <div class="tile-title">Notion · Obsidian · MD 三合一</div>
+                <div class="tile-text">既能同步真实 Notion 多数据库，也能拖入 Obsidian 仓库 / Markdown 文件夹，还支持一键打包迁移导出！</div>
+              </div>
+              <div class="onboard-tile">
+                <div class="tile-icon">🧭</div>
+                <div class="tile-title">5 种布局 + 查关系路径</div>
+                <div class="tile-text">星云、分组、星轨、树状、环形自由切换，一键探测任意两节点之间的最短关系链，支持导出高清 PNG 与矢量 SVG。</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="onboard-step" data-step-pane="1">
+            <div class="onboard-badge">🌌 10 秒掌握最顺手的 DIY 小技巧</div>
+            <h2 class="onboard-heading">点一点、拖一拖，画布一切皆可随心定制</h2>
+            <div class="onboard-tips-list">
+              <div class="onboard-tip-item">
+                <span class="tip-emoji">🖱️</span>
+                <div>
+                  <strong>右键画布/节点 · 按住 Shift 拖动直接牵线</strong>
+                  <p>右键任意节点可立刻编辑、复制、以它为中心展开星轨或删除；按住 <code>Shift</code> 从一个节点拖到另一个节点，松手即刻写关系名称！</p>
+                </div>
+              </div>
+              <div class="onboard-tip-item">
+                <span class="tip-emoji">🔮</span>
+                <div>
+                  <strong>点节点 →「✏️ 编辑此节点」定制专属形状与头像</strong>
+                  <p>每个节点都能单独设成圆形、爱心、星形、六边形、菱形或圆角卡片，还能上传照片作为头像，支持 <code>Ctrl+Z</code> 随时撤销！</p>
+                </div>
+              </div>
+              <div class="onboard-tip-item">
+                <span class="tip-emoji">📚</span>
+                <div>
+                  <strong>内置 5 套精选模板 + 缩略地图</strong>
+                  <p>点左上角「📚 模板库」体验知识库、人物羁绊、古风阵营、技能树与纪念星图；按 <code>/</code> 键可快速搜索飞向任意节点。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="onboard-step" data-step-pane="2">
+            <div class="onboard-badge">💌 免费共享 · 隐私完全安心</div>
+            <h2 class="onboard-heading">你和你的朋友们，每个人都能拥有自己的星海</h2>
+            <div class="privacy-callout" style="margin: 12px 0;">
+              <strong>🔒 隐私安全承诺：</strong>
+              你的 Notion 密钥只保存在<strong>你自己浏览器的本地存储</strong>中，服务器绝不记录任何人的密钥或笔记内容。你可以安心把这个工具分享给朋友，每个人连的都是她自己的 Notion！
+            </div>
+            <div class="onboard-cta-row">
+              <button class="action-btn primary" id="btn-onboard-diy">🎨 先打开 DIY 装扮工坊</button>
+              <button class="action-btn" id="btn-onboard-connect">⚡ 连接我的 Notion</button>
+              <button class="action-btn" id="btn-onboard-markdown">📂 导入 OB / MD 笔记</button>
+              <button class="subtle-btn" id="btn-onboard-explore">✨ 先逛逛示例星图</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="onboard-footer">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="chk-onboard-dont-show" checked />
+            <span>下次不再自动弹出（随时可点右上角 <code>?</code> 重新查看）</span>
+          </label>
+          <div class="onboard-nav">
+            <button class="subtle-btn small" id="btn-onboard-prev" style="visibility:hidden;">← 上一步</button>
+            <button class="action-btn primary small" id="btn-onboard-next">下一步 →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./templates.js"></script>
+  <script src="./diy-theme.js"></script>
+  <script src="./graph-engine.js"></script>
+  <script src="./markdown-io.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

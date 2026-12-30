@@ -1,0 +1,19 @@
+{
+  "name": "Notion 关系网 · 星图工坊",
+  "short_name": "关系星图",
+  "description": "Notion · Obsidian · Markdown 交互式关系图谱与 DIY 星图工坊",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B0E17",
+  "theme_color": "#0B0E17",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

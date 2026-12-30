@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/health", "destination": "/api/notion-graph?health=1" },
+    { "source": "/api/notion-graph", "destination": "/api/notion-graph" },
+    { "source": "/(.*)", "destination": "/public/$1" }
+  ]
+}
